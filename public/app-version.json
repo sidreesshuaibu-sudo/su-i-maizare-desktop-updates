@@ -1,0 +1,14 @@
+{
+  "version": "1.1.0",
+  "buildTime": "2026-12-18T21:45:00.000Z",
+  "channel": "production",
+  "minSupportedVersion": "1.0.0",
+  "mandatory": false,
+  "hostingUrl": "https://su-i-maizare-3fc63.web.app",
+  "releaseNotes": [
+    "Real-time remote version checking powered by app-version.json",
+    "Manual approval workflow for mobile PWA and desktop Electron updates",
+    "Improved Cloud Firestore connection reliability behind proxies and mobile networks",
+    "Accessible System Update Center across mobile hamburger menu, tablet, and desktop"
+  ]
+}

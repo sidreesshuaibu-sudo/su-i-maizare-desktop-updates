@@ -1,0 +1,541 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default-deny global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Health check collection for connection testing
+    match /_health_check_/{document=**} {
+      allow read: if true;
+    }
+
+    // Common security helpers
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAuthorizedStore(userId) {
+      return isSignedIn() && (
+        request.auth.uid == userId ||
+        (request.auth.token.email == 'sidreesshuaibu@gmail.com' && request.auth.token.email_verified == true) ||
+        (exists(/databases/$(database)/documents/staff/$(request.auth.uid)) &&
+         (get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.merchantId == userId ||
+          get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'SuperAdmin'))
+      );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSuperAdmin() {
+      return isSignedIn() && (
+        (request.auth.token.email == 'sidreesshuaibu@gmail.com' && request.auth.token.email_verified == true) ||
+        (exists(/databases/$(database)/documents/staff/$(request.auth.uid)) &&
+         get(/databases/$(database)/documents/staff/$(request.auth.uid)).data.role == 'SuperAdmin')
+      );
+    }
+
+    // ==========================================
+    // VALIDATION FUNCTIONS
+    // ==========================================
+
+    // 0. StaffMember validation
+    function isValidStaffMember(data) {
+      return data.keys().hasAll(['userId', 'email', 'name', 'role', 'permissions']) &&
+             data.keys().hasOnly(['id', 'userId', 'email', 'name', 'role', 'permissions']) &&
+             data.userId is string &&
+             data.email is string &&
+             data.name is string &&
+             (data.role == 'SuperAdmin' || data.role == 'Manager' || data.role == 'Cashier' || data.role == 'Staff') &&
+             data.permissions is map;
+    }
+
+    // 1. Internal Product validation (includes private costPrice)
+    function isValidProduct(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'category', 'quantity', 'unit', 'costPrice', 'sellingPrice']) &&
+             data.keys().hasOnly(['id', 'userId', 'name', 'category', 'colour', 'sku', 'imageUrl', 'quantity', 'unit', 'costPrice', 'sellingPrice', 'lowStockThreshold', 'conversionSettings', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.category is string && data.category.size() <= 60 &&
+             (!('colour' in data) || (data.colour is string && data.colour.size() <= 50)) &&
+             (!('sku' in data) || (data.sku is string && data.sku.size() <= 80)) &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500000)) &&
+             data.quantity is number && data.quantity >= 0 &&
+             data.unit is string && data.unit.size() <= 30 &&
+             data.costPrice is number && data.costPrice >= 0 &&
+             data.sellingPrice is number && data.sellingPrice >= 0 &&
+             (!('lowStockThreshold' in data) || (data.lowStockThreshold is number && data.lowStockThreshold >= 0)) &&
+             (!('conversionSettings' in data) || (
+               data.conversionSettings is map &&
+               data.conversionSettings.keys().hasAll(['enabled', 'stockUnit', 'sellingUnit', 'factor']) &&
+               data.conversionSettings.keys().hasOnly(['enabled', 'stockUnit', 'sellingUnit', 'factor']) &&
+               data.conversionSettings.enabled is bool &&
+               data.conversionSettings.stockUnit is string && data.conversionSettings.stockUnit.size() <= 30 &&
+               data.conversionSettings.sellingUnit is string && data.conversionSettings.sellingUnit.size() <= 30 &&
+               data.conversionSettings.factor is number && data.conversionSettings.factor > 0
+             ));
+    }
+
+    // 2. Public Storefront Product validation (STRICTLY PROHIBITS costPrice)
+    function isValidPublicProduct(data, userId) {
+      return data.keys().hasAll(['userId', 'name', 'category', 'unit', 'sellingPrice', 'inStock']) &&
+             data.keys().hasOnly(['id', 'userId', 'name', 'category', 'colour', 'sku', 'imageUrl', 'quantity', 'unit', 'sellingPrice', 'inStock', 'updatedAt']) &&
+             data.userId == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 150 &&
+             data.category is string && data.category.size() <= 60 &&
+             (!('colour' in data) || (data.colour is string && data.colour.size() <= 50)) &&
+             (!('sku' in data) || (data.sku is string && data.sku.size() <= 80)) &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500000)) &&
+             (!('quantity' in data) || (data.quantity is number && data.quantity >= 0)) &&
+             data.unit is string && data.unit.size() <= 30 &&
+             data.sellingPrice is number && data.sellingPrice >= 0 &&
+             data.inStock is bool &&
+             !('costPrice' in data) && // Wholesale cost prohibited
+             !('lowStockThreshold' in data);
+    }
+
+    // 3. Stock Movement validation
+    function isValidStockMovement(data, userId) {
+      return data.keys().hasAll(['userId', 'productId', 'productName', 'type', 'quantityChanged', 'quantityBefore', 'quantityAfter', 'unit', 'totalAmount']) &&
+             data.keys().hasOnly(['id', 'userId', 'productId', 'productName', 'colour', 'sku', 'imageUrl', 'type', 'quantityChanged', 'quantityBefore', 'quantityAfter', 'unit', 'unitPrice', 'purchaseCost', 'totalAmount', 'customerId', 'customerName', 'supplierId', 'supplierName', 'invoiceNumber', 'note', 'createdAt', 'paymentMethod', 'paymentStatus', 'isCreditSale', 'creditDebtAmount', 'paidAmount']) &&
+             data.userId == userId &&
+             data.productId is string && data.productId.size() <= 128 &&
+             data.productName is string && data.productName.size() <= 150 &&
+             (!('colour' in data) || (data.colour is string && data.colour.size() <= 50)) &&
+             (!('sku' in data) || (data.sku is string && data.sku.size() <= 80)) &&
+             (!('imageUrl' in data) || (data.imageUrl is string && data.imageUrl.size() <= 500000)) &&
+             (data.type == 'sale' || data.type == 'restock' || data.type == 'adjustment' || data.type == 'return') &&
+             data.quantityChanged is number && data.quantityChanged > 0 &&
+             data.quantityBefore is number && data.quantityBefore >= 0 &&
+             data.quantityAfter is number && data.quantityAfter >= 0 &&
+             data.unit is string && data.unit.size() <= 30 &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             (!('unitPrice' in data) || (data.unitPrice is number && data.unitPrice >= 0)) &&
+             (!('purchaseCost' in data) || (data.purchaseCost is number && data.purchaseCost >= 0)) &&
+             (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 128)) &&
+             (!('customerName' in data) || (data.customerName is string && data.customerName.size() <= 120)) &&
+             (!('supplierId' in data) || (data.supplierId is string && data.supplierId.size() <= 128)) &&
+             (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 120)) &&
+             (!('invoiceNumber' in data) || (data.invoiceNumber is string && data.invoiceNumber.size() <= 100)) &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+             (!('paymentMethod' in data) || (data.paymentMethod is string && data.paymentMethod.size() <= 30)) &&
+             (!('paymentStatus' in data) || (data.paymentStatus is string && data.paymentStatus.size() <= 30)) &&
+             (!('isCreditSale' in data) || (data.isCreditSale is bool)) &&
+             (!('creditDebtAmount' in data) || (data.creditDebtAmount is number && data.creditDebtAmount >= 0)) &&
+             (!('paidAmount' in data) || (data.paidAmount is number && data.paidAmount >= 0));
+    }
+
+    // 4. Online Order base validation
+    function isValidOnlineOrder(data, userId) {
+      return data.keys().hasAll(['userId', 'orderNumber', 'customerName', 'customerPhone', 'fulfillmentType', 'paymentPreference', 'items', 'totalAmount', 'status']) &&
+             data.keys().hasOnly(['id', 'userId', 'orderNumber', 'customerName', 'customerPhone', 'deliveryAddress', 'fulfillmentType', 'paymentPreference', 'items', 'totalAmount', 'status', 'notes', 'createdAt', 'updatedAt', 'stockDeducted', 'isTest']) &&
+             data.userId == userId &&
+             data.orderNumber is string && data.orderNumber.size() >= 3 && data.orderNumber.size() <= 40 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+             data.customerPhone is string && data.customerPhone.size() >= 5 && data.customerPhone.size() <= 30 &&
+             (!('deliveryAddress' in data) || (data.deliveryAddress is string && data.deliveryAddress.size() <= 300)) &&
+             (data.fulfillmentType == 'delivery' || data.fulfillmentType == 'pickup') &&
+             (data.paymentPreference == 'pay_on_delivery' || data.paymentPreference == 'bank_transfer' || data.paymentPreference == 'cash_on_pickup') &&
+             data.items is list && data.items.size() > 0 && data.items.size() <= 50 &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             (data.status == 'Received' || data.status == 'Processing' || data.status == 'Ready for Pickup' || data.status == 'Out for Delivery' || data.status == 'Completed' || data.status == 'Cancelled') &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             (!('stockDeducted' in data) || (data.stockDeducted is bool)) &&
+             (!('isTest' in data) || (data.isTest is bool));
+    }
+
+    // 5. Online Order UPDATE RESTRICTIONS (Guards against tampering with financial records)
+    function isValidOrderUpdate(incoming, existing) {
+      return incoming.userId == existing.userId &&
+             incoming.orderNumber == existing.orderNumber &&
+             incoming.items == existing.items &&
+             incoming.totalAmount == existing.totalAmount &&
+             incoming.isTest == existing.isTest &&
+             incoming.createdAt == existing.createdAt &&
+             // stockDeducted state machine enforcement:
+             (
+               (incoming.stockDeducted == existing.stockDeducted) ||
+               (existing.stockDeducted == false && incoming.stockDeducted == true && incoming.status == 'Completed') ||
+               (existing.stockDeducted == true && incoming.stockDeducted == false && incoming.status == 'Cancelled')
+             );
+    }
+
+    // 6. Customer validation
+    function isValidCustomer(data, userId) {
+      return data.keys().hasAll(['userId', 'customerName', 'phoneNumber', 'totalPurchase', 'outstandingDebt']) &&
+             data.keys().hasOnly(['id', 'userId', 'customerName', 'phoneNumber', 'address', 'notice', 'totalPurchase', 'outstandingDebt', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 30 &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 250)) &&
+             (!('notice' in data) || (data.notice is string && data.notice.size() <= 500)) &&
+             data.totalPurchase is number && data.totalPurchase >= 0 &&
+             data.outstandingDebt is number && data.outstandingDebt >= 0;
+    }
+
+    // 7. Operating Expense validation
+    function isValidExpense(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'category', 'amount', 'date', 'paymentMethod']) &&
+             data.keys().hasOnly(['id', 'userId', 'title', 'category', 'amount', 'date', 'paymentMethod', 'description', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() <= 60 &&
+             data.amount is number && data.amount >= 0 &&
+             data.date is string && data.date.size() <= 40 &&
+             data.paymentMethod is string && data.paymentMethod.size() <= 30 &&
+             (!('description' in data) || (data.description is string && data.description.size() <= 500));
+    }
+
+    // 8. Debt Payment settlement validation
+    function isValidDebtPayment(data, userId) {
+      return data.keys().hasAll(['userId', 'customerId', 'customerName', 'amount', 'paymentMethod', 'date']) &&
+             data.keys().hasOnly(['id', 'userId', 'customerId', 'customerName', 'amount', 'paymentMethod', 'date', 'note', 'createdAt', 'isInitialSalePayment', 'saleId']) &&
+             data.userId == userId &&
+             data.customerId is string && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() <= 120 &&
+             data.amount is number && data.amount > 0 &&
+             data.paymentMethod is string && data.paymentMethod.size() <= 30 &&
+             data.date is string && data.date.size() <= 40 &&
+             (!('note' in data) || (data.note is string && data.note.size() <= 500)) &&
+             (!('isInitialSalePayment' in data) || (data.isInitialSalePayment is bool)) &&
+             (!('saleId' in data) || (data.saleId is string && data.saleId.size() <= 128));
+    }
+
+    // 9. Debt Adjustment validation
+    function isValidDebtAdjustment(data, userId) {
+      return data.keys().hasAll(['userId', 'customerId', 'customerName', 'amount', 'date', 'reason']) &&
+             data.keys().hasOnly(['id', 'userId', 'customerId', 'customerName', 'amount', 'date', 'reason', 'createdAt']) &&
+             data.userId == userId &&
+             data.customerId is string && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() <= 120 &&
+             data.amount is number && data.amount > 0 &&
+             data.date is string && data.date.size() <= 40 &&
+             data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500;
+    }
+
+    // 10. Supplier validation
+    function isValidSupplier(data, userId) {
+      return data.keys().hasAll(['userId', 'supplierName', 'phoneNumber', 'totalPurchasesCount', 'totalAmountPurchased']) &&
+             data.keys().hasOnly(['id', 'userId', 'supplierCode', 'supplierName', 'contactPerson', 'phoneNumber', 'email', 'address', 'notes', 'totalPurchasesCount', 'totalAmountPurchased', 'lastPurchaseDate', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             data.supplierName is string && data.supplierName.size() >= 1 && data.supplierName.size() <= 150 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 30 &&
+             (!('supplierCode' in data) || (data.supplierCode is string && data.supplierCode.size() <= 40)) &&
+             (!('contactPerson' in data) || (data.contactPerson is string && data.contactPerson.size() <= 120)) &&
+             (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+             (!('address' in data) || (data.address is string && data.address.size() <= 250)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.totalPurchasesCount is number && data.totalPurchasesCount >= 0 &&
+             data.totalAmountPurchased is number && data.totalAmountPurchased >= 0 &&
+             (!('lastPurchaseDate' in data) || (data.lastPurchaseDate is string && data.lastPurchaseDate.size() <= 40));
+    }
+
+    // 11. Purchase Plan validation
+    function isValidPurchasePlan(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'tripDate', 'status', 'itemCount', 'purchasedCount', 'estimatedTotal', 'actualTotal']) &&
+             data.keys().hasOnly(['id', 'userId', 'title', 'tripDate', 'marketLocation', 'status', 'notes', 'itemCount', 'purchasedCount', 'estimatedTotal', 'actualTotal', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 150 &&
+             data.tripDate is string && data.tripDate.size() >= 1 && data.tripDate.size() <= 40 &&
+             (!('marketLocation' in data) || (data.marketLocation is string && data.marketLocation.size() <= 150)) &&
+             (data.status == 'draft' || data.status == 'shopping' || data.status == 'completed') &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.itemCount is number && data.itemCount >= 0 &&
+             data.purchasedCount is number && data.purchasedCount >= 0 &&
+             data.estimatedTotal is number && data.estimatedTotal >= 0 &&
+             data.actualTotal is number && data.actualTotal >= 0 &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    // 12. Purchase Plan Item validation
+    function isValidPurchasePlanItem(data, userId, planId) {
+      return data.keys().hasAll(['userId', 'planId', 'productName', 'unit', 'plannedQuantity', 'expectedBuyingPrice', 'isPurchased']) &&
+             data.keys().hasOnly(['id', 'userId', 'planId', 'productName', 'unit', 'plannedQuantity', 'expectedBuyingPrice', 'supplierName', 'notes', 'isPurchased', 'actualQuantity', 'actualBuyingPrice', 'purchasedAt', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             data.planId == planId &&
+             data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 150 &&
+             data.unit is string && data.unit.size() <= 30 &&
+             data.plannedQuantity is number && data.plannedQuantity > 0 &&
+             data.expectedBuyingPrice is number && data.expectedBuyingPrice >= 0 &&
+             (!('supplierName' in data) || (data.supplierName is string && data.supplierName.size() <= 150)) &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 500)) &&
+             data.isPurchased is bool &&
+             (!('actualQuantity' in data) || (data.actualQuantity is number && data.actualQuantity >= 0)) &&
+             (!('actualBuyingPrice' in data) || (data.actualBuyingPrice is number && data.actualBuyingPrice >= 0)) &&
+             (!('purchasedAt' in data) || (data.purchasedAt is string && data.purchasedAt.size() <= 40)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    // 13. Support Ticket validation
+    function isValidSupportTicket(data, userId) {
+      return data.keys().hasAll(['userId', 'customerName', 'phoneNumber', 'category', 'message', 'priority', 'status']) &&
+             data.keys().hasOnly(['id', 'userId', 'customerName', 'phoneNumber', 'customerId', 'category', 'message', 'priority', 'status', 'assignedStaff', 'resolutionNotes', 'satisfactionRating', 'feedbackNote', 'createdAt', 'updatedAt']) &&
+             data.userId == userId &&
+             (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 30 &&
+             (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 128)) &&
+             (data.category == 'Fabric Quality' || data.category == 'Delivery Issue' || data.category == 'Billing & Invoice' || data.category == 'Debt & Payment' || data.category == 'Custom Tailoring' || data.category == 'General Inquiry') &&
+             data.message is string && data.message.size() >= 1 && data.message.size() <= 1000 &&
+             (data.priority == 'Low' || data.priority == 'Medium' || data.priority == 'High' || data.priority == 'Urgent') &&
+             (data.status == 'Open' || data.status == 'Pending' || data.status == 'In Progress' || data.status == 'Resolved' || data.status == 'Closed') &&
+             (!('assignedStaff' in data) || (data.assignedStaff is string && data.assignedStaff.size() <= 80)) &&
+             (!('resolutionNotes' in data) || (data.resolutionNotes is string && data.resolutionNotes.size() <= 1000)) &&
+             (!('satisfactionRating' in data) || (data.satisfactionRating is number && data.satisfactionRating >= 1 && data.satisfactionRating <= 5)) &&
+             (!('feedbackNote' in data) || (data.feedbackNote is string && data.feedbackNote.size() <= 500)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40)) &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    // 14. Customer Feedback validation
+    function isValidCustomerFeedback(data, userId) {
+      return data.keys().hasAll(['userId', 'customerName', 'phoneNumber', 'rating']) &&
+             data.keys().hasOnly(['id', 'userId', 'customerId', 'customerName', 'phoneNumber', 'rating', 'comments', 'createdAt']) &&
+             data.userId == userId &&
+             (!('id' in data) || (data.id is string && data.id.size() <= 128)) &&
+             (!('customerId' in data) || (data.customerId is string && data.customerId.size() <= 128)) &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 120 &&
+             data.phoneNumber is string && data.phoneNumber.size() <= 30 &&
+             data.rating is number && data.rating >= 1 && data.rating <= 5 &&
+             (!('comments' in data) || (data.comments is string && data.comments.size() <= 500)) &&
+             (!('createdAt' in data) || (data.createdAt is string && data.createdAt.size() <= 40));
+    }
+
+    // 15. User Preference validation (Per-user language setting)
+    function isValidUserPreference(data, userId) {
+      return data.keys().hasAll(['userId', 'language']) &&
+             data.keys().hasOnly(['userId', 'language', 'updatedAt']) &&
+             data.userId == userId &&
+             (data.language == 'en' || data.language == 'ha' || data.language == 'ar' || data.language == 'fr') &&
+             (!('updatedAt' in data) || (data.updatedAt is string && data.updatedAt.size() <= 40));
+    }
+
+    // ==========================================
+    // 1. SYSTEM COLLECTIONS
+    // ==========================================
+
+    // Staff: Users can read their own record; SuperAdmin can manage all
+    match /staff/{userId} {
+      allow get: if isOwner(userId) || isSuperAdmin();
+      allow list: if isSuperAdmin();
+      allow create, update: if isSuperAdmin() && isValidStaffMember(incoming());
+      allow delete: if isSuperAdmin();
+    }
+
+    // ==========================================
+    // 2. REAL PRODUCTION COLLECTIONS
+    // ==========================================
+
+    // User-Private Preferences (Language, UI settings keyed strictly to the signed-in UID)
+    match /users/{userId}/preferences/{prefId} {
+      allow get: if isOwner(userId);
+      allow create: if isOwner(userId) && isValidId(prefId) && isValidUserPreference(incoming(), userId);
+      allow update: if isOwner(userId) && isValidId(prefId) && isValidUserPreference(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isOwner(userId) && isValidId(prefId);
+    }
+
+    // A. Real Products: Authorized Store Users (Protects wholesale costPrice)
+    match /users/{userId}/products/{productId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(productId) && isValidProduct(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(productId) && isValidProduct(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(productId);
+    }
+
+    // B. Public Storefront Catalog: Public Read; Authorized Store Users Write (Sanitized without costPrice)
+    match /users/{userId}/public_products/{productId} {
+      allow get, list: if true; // Public catalog browsing
+      allow create: if isAuthorizedStore(userId) && isValidId(productId) && isValidPublicProduct(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(productId) && isValidPublicProduct(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(productId);
+    }
+
+    // C. Real Stock Movements: Authorized Store Users only (audit log, immutable updates)
+    match /users/{userId}/stock_movements/{movementId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(movementId) && isValidStockMovement(incoming(), userId);
+      allow update: if false; // Immutable audit log
+      allow delete: if isAuthorizedStore(userId) && isValidId(movementId);
+    }
+
+    // D. Real Online Orders: Authorized Store Users read/list/manage; Strict guest creation
+    match /users/{userId}/online_orders/{orderId} {
+      allow get, list: if isAuthorizedStore(userId);
+      // Validated order intake (guest checkout)
+      allow create: if isValidId(orderId) &&
+                       isValidOnlineOrder(incoming(), userId) &&
+                       incoming().status == 'Received' &&
+                       incoming().stockDeducted == false &&
+                       incoming().isTest == false;
+      // STRICT MUTATION GUARD: Authorized Store Users cannot tamper with items, prices, or totals
+      allow update: if isAuthorizedStore(userId) &&
+                       isValidId(orderId) &&
+                       isValidOnlineOrder(incoming(), userId) &&
+                       isValidOrderUpdate(incoming(), existing());
+      allow delete: if isAuthorizedStore(userId) && isValidId(orderId);
+    }
+
+    // E. Real Customers: Authorized Store Users
+    match /users/{userId}/customers/{customerId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(customerId) && isValidCustomer(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(customerId) && isValidCustomer(incoming(), userId) &&
+                    incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(customerId);
+    }
+
+    // F. Real Expenses: Authorized Store Users
+    match /users/{userId}/expenses/{expenseId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(expenseId) && isValidExpense(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(expenseId) && isValidExpense(incoming(), userId) &&
+                    incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(expenseId);
+    }
+
+    // G. Real Debt Payments: Authorized Store Users
+    match /users/{userId}/debt_payments/{paymentId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(paymentId) && isValidDebtPayment(incoming(), userId);
+      allow update: if false;
+      allow delete: if isAuthorizedStore(userId) && isValidId(paymentId);
+    }
+
+    // H. Real Debt Adjustments: Authorized Store Users
+    match /users/{userId}/debt_adjustments/{adjustmentId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(adjustmentId) && isValidDebtAdjustment(incoming(), userId);
+      allow update: if false;
+      allow delete: if isAuthorizedStore(userId) && isValidId(adjustmentId);
+    }
+
+    // I. Real Suppliers: Authorized Store Users
+    match /users/{userId}/suppliers/{supplierId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(supplierId) && isValidSupplier(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(supplierId) && isValidSupplier(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(supplierId);
+    }
+
+    // J. Real Purchase Plans & Shopping Lists: Authorized Store Users
+    match /users/{userId}/purchase_plans/{planId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(planId) && isValidPurchasePlan(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(planId) && isValidPurchasePlan(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(planId);
+
+      match /items/{itemId} {
+        allow get, list: if isAuthorizedStore(userId);
+        allow create: if isAuthorizedStore(userId) && isValidId(itemId) && isValidPurchasePlanItem(incoming(), userId, planId);
+        allow update: if isAuthorizedStore(userId) && isValidId(itemId) && isValidPurchasePlanItem(incoming(), userId, planId) &&
+                      incoming().userId == existing().userId && incoming().planId == existing().planId;
+        allow delete: if isAuthorizedStore(userId) && isValidId(itemId);
+      }
+    }
+
+    // K. Real Support Tickets: Authorized Store Users
+    match /users/{userId}/support_tickets/{ticketId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(ticketId) && isValidSupportTicket(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(ticketId) &&
+                    isValidSupportTicket(incoming(), userId) &&
+                    incoming().userId == existing().userId &&
+                    incoming().diff(existing()).affectedKeys().hasOnly(['customerName', 'phoneNumber', 'customerId', 'category', 'message', 'priority', 'status', 'assignedStaff', 'resolutionNotes', 'satisfactionRating', 'feedbackNote', 'updatedAt']);
+      allow delete: if isAuthorizedStore(userId) && isValidId(ticketId);
+    }
+
+    // L. Real Customer Feedback & Ratings: Authorized Store Users
+    match /users/{userId}/customer_feedback/{feedbackId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(feedbackId) && isValidCustomerFeedback(incoming(), userId);
+      allow update: if false;
+      allow delete: if isAuthorizedStore(userId) && isValidId(feedbackId);
+    }
+
+    // ==========================================
+    // 2. ISOLATED SANDBOX SIMULATION COLLECTIONS
+    // ==========================================
+
+    // A. Sandbox Internal Products: Authorized Store Users
+    match /users/{userId}/test_products/{productId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(productId) && isValidProduct(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(productId) && isValidProduct(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(productId);
+    }
+
+    // B. Sandbox Public Catalog: Public Read in Test Mode
+    match /users/{userId}/test_public_products/{productId} {
+      allow get, list: if true;
+      allow create: if isAuthorizedStore(userId) && isValidId(productId) && isValidPublicProduct(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(productId) && isValidPublicProduct(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(productId);
+    }
+
+    // C. Sandbox Stock Movements: Authorized Store Users
+    match /users/{userId}/test_stock_movements/{movementId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(movementId) && isValidStockMovement(incoming(), userId);
+      allow update: if false;
+      allow delete: if isAuthorizedStore(userId) && isValidId(movementId);
+    }
+
+    // D. Sandbox Online Orders: Authorized Store Users read/list/manage; Strict guest test creation
+    match /users/{userId}/test_online_orders/{orderId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isValidId(orderId) &&
+                       isValidOnlineOrder(incoming(), userId) &&
+                       incoming().status == 'Received' &&
+                       incoming().stockDeducted == false &&
+                       incoming().isTest == true;
+      allow update: if isAuthorizedStore(userId) &&
+                       isValidId(orderId) &&
+                       isValidOnlineOrder(incoming(), userId) &&
+                       isValidOrderUpdate(incoming(), existing());
+      allow delete: if isAuthorizedStore(userId) && isValidId(orderId);
+    }
+
+    // E. Sandbox Customers: Authorized Store Users
+    match /users/{userId}/test_customers/{customerId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(customerId) && isValidCustomer(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(customerId) && isValidCustomer(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(customerId);
+    }
+
+    // F. Sandbox Expenses: Authorized Store Users
+    match /users/{userId}/test_expenses/{expenseId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(expenseId) && isValidExpense(incoming(), userId);
+      allow update: if isAuthorizedStore(userId) && isValidId(expenseId) && isValidExpense(incoming(), userId) && incoming().userId == existing().userId;
+      allow delete: if isAuthorizedStore(userId) && isValidId(expenseId);
+    }
+
+    // G. Sandbox Debt Payments: Authorized Store Users
+    match /users/{userId}/test_debt_payments/{paymentId} {
+      allow get, list: if isAuthorizedStore(userId);
+      allow create: if isAuthorizedStore(userId) && isValidId(paymentId) && isValidDebtPayment(incoming(), userId);
+      allow update: if false;
+      allow delete: if isAuthorizedStore(userId) && isValidId(paymentId);
+    }
+  }
+}

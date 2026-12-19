@@ -1,0 +1,6 @@
+{
+  "name": "SU & I MAIZARE Shop Management",
+  "description": "Comprehensive shop management app with Customer & Debt tracking powered by Firebase Firestore and Authentication.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

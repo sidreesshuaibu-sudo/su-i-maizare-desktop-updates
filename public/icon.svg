@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0E1838"/>
+      <stop offset="55%" stop-color="#0B132B"/>
+      <stop offset="100%" stop-color="#070B14"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FDE68A"/>
+      <stop offset="50%" stop-color="#FBBF24"/>
+      <stop offset="100%" stop-color="#D97706"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="108" fill="url(#bg)"/>
+  <rect x="44" y="44" width="424" height="424" rx="84" fill="none" stroke="url(#gold)" stroke-width="8"/>
+  <!-- Royal Gold Crown Crest -->
+  <path d="M 168 188 L 154 128 L 210 162 L 256 106 L 302 162 L 358 128 L 344 188 Z" fill="url(#gold)"/>
+  <rect x="168" y="198" width="176" height="14" rx="7" fill="url(#gold)"/>
+  <!-- Monogram M -->
+  <path d="M 136 376 L 136 232 L 256 326 L 376 232 L 376 376 L 336 376 L 336 300 L 256 364 L 176 300 L 176 376 Z" fill="#FFFFFF"/>
+  <path d="M 206 244 L 256 286 L 306 244" fill="none" stroke="url(#gold)" stroke-width="18" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

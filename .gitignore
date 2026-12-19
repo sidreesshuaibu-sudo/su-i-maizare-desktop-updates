@@ -1,0 +1,17 @@
+node_modules/
+build/
+dist/
+coverage/
+.DS_Store
+*.log
+.env*
+!.env.example
+.aistudio/echo .firebase/echo dev-dist/echo dist/echo release/echo node_modules/echo .envecho .env.local
+.aistudio/
+.firebase/
+dev-dist/
+dist/
+release/
+node_modules/
+.env
+.env.local

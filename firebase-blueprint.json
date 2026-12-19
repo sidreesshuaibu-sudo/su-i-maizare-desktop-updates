@@ -1,0 +1,837 @@
+{
+  "entities": {
+    "Customer": {
+      "title": "Customer",
+      "description": "Customer record with debt and purchase history for SU & I MAIZARE shop",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the customer"
+        },
+        "userId": {
+          "type": "string",
+          "description": "The UID of the shop owner / merchant"
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "description": "Full name of the customer"
+        },
+        "phoneNumber": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Contact phone number"
+        },
+        "address": {
+          "type": "string",
+          "maxLength": 250,
+          "description": "Physical delivery or billing address"
+        },
+        "notice": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Important notice, credit terms, or remarks"
+        },
+        "totalPurchase": {
+          "type": "number",
+          "description": "Cumulative total purchase amount"
+        },
+        "outstandingDebt": {
+          "type": "number",
+          "description": "Current unpaid balance or debt"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Last update timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "customerName",
+        "phoneNumber",
+        "totalPurchase",
+        "outstandingDebt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Inventory product with category, color, pricing, and stock quantity for SU & I MAIZARE shop",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique product ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Merchant UID"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "description": "Product display name"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Product classification category"
+        },
+        "colour": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Product color or variant"
+        },
+        "sku": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Stock keeping unit"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Product image URL or compressed data URI"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Current on-hand stock quantity"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Measurement unit (e.g., pcs, yards, rolls)"
+        },
+        "costPrice": {
+          "type": "number",
+          "description": "Unit purchase / procurement cost"
+        },
+        "sellingPrice": {
+          "type": "number",
+          "description": "Retail / selling price per unit"
+        },
+        "lowStockThreshold": {
+          "type": "number",
+          "description": "Quantity limit below which a low-stock alert triggers"
+        },
+        "conversionSettings": {
+          "type": "object",
+          "description": "Optional multi-unit stock-to-selling conversion rule",
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "stockUnit": { "type": "string", "maxLength": 30 },
+            "sellingUnit": { "type": "string", "maxLength": 30 },
+            "factor": { "type": "number" }
+          },
+          "required": ["enabled", "stockUnit", "sellingUnit", "factor"]
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "quantity",
+        "unit",
+        "costPrice",
+        "sellingPrice"
+      ]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Historical audit log of stock sales, restocking, returns, and manual adjustments",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Movement audit log ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Merchant UID"
+        },
+        "productId": {
+          "type": "string",
+          "description": "Referenced Product ID"
+        },
+        "productName": {
+          "type": "string",
+          "maxLength": 150,
+          "description": "Name of product at time of transaction"
+        },
+        "colour": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Colour / variant of product"
+        },
+        "type": {
+          "type": "string",
+          "enum": ["sale", "restock", "adjustment", "return"],
+          "description": "Type of stock movement"
+        },
+        "quantityChanged": {
+          "type": "number",
+          "description": "Quantity units moved"
+        },
+        "quantityBefore": {
+          "type": "number",
+          "description": "Inventory balance before transaction"
+        },
+        "quantityAfter": {
+          "type": "number",
+          "description": "Inventory balance after transaction"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Measurement unit"
+        },
+        "unitPrice": {
+          "type": "number",
+          "description": "Unit cost or sale price"
+        },
+        "purchaseCost": {
+          "type": "number",
+          "description": "Purchase cost per unit where applicable"
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total value of transaction"
+        },
+        "customerId": {
+          "type": "string",
+          "description": "Optional customer ID"
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional customer name"
+        },
+        "supplierName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Optional supplier name"
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "maxLength": 100,
+          "description": "Optional invoice or reference number"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Remarks, supplier, or invoice reference"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Payment channel used: Cash, Transfer, POS, Credit"
+        },
+        "isCreditSale": {
+          "type": "boolean",
+          "description": "Whether this sale involved customer credit"
+        },
+        "creditDebtAmount": {
+          "type": "number",
+          "description": "Unpaid credit portion added to customer debt"
+        },
+        "paidAmount": {
+          "type": "number",
+          "description": "Cash/direct payment amount received at point of sale"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Payment status: Paid, Part Payment, Credit"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp of stock transaction"
+        }
+      },
+      "required": [
+        "userId",
+        "productId",
+        "productName",
+        "type",
+        "quantityChanged",
+        "quantityBefore",
+        "quantityAfter",
+        "unit",
+        "totalAmount"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Operating overhead expense record (Transportation, Rent, Salary, Electricity, etc.)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique expense record ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Merchant UID"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120,
+          "description": "Expense item title or payee"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Operating expense category"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Amount spent in Naira (₦)"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date expense was incurred"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Cash", "Transfer", "POS"],
+          "description": "Payment method used"
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional details or invoice reference"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "category",
+        "amount",
+        "date",
+        "paymentMethod"
+      ]
+    },
+    "DebtPayment": {
+      "title": "DebtPayment",
+      "description": "Customer debt recovery and settlement payments (Cash Inflow, not counted as new revenue)",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Debt payment transaction ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Merchant UID"
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Referenced customer ID"
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Customer name"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Debt settlement amount paid in Naira (₦)"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["Cash", "Transfer", "POS"],
+          "description": "Payment channel used"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date debt payment was received"
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Optional receipt or transaction note"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Timestamp of payment"
+        }
+      },
+      "required": [
+        "userId",
+        "customerId",
+        "customerName",
+        "amount",
+        "paymentMethod",
+        "date"
+      ]
+    },
+    "DebtAdjustment": {
+      "title": "DebtAdjustment",
+      "description": "Permanent audit record for manual debt additions or credit advances",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Debt adjustment transaction ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Merchant UID"
+        },
+        "customerId": {
+          "type": "string",
+          "maxLength": 128,
+          "description": "Referenced customer ID"
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120,
+          "description": "Customer name"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Added debt amount in Naira (₦)"
+        },
+        "date": {
+          "type": "string",
+          "description": "Date debt addition was recorded"
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Mandatory business reason or credit note for adding debt"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "customerId",
+        "customerName",
+        "amount",
+        "date",
+        "reason"
+      ]
+    },
+    "OnlineOrder": {
+      "title": "OnlineOrder",
+      "description": "Guest customer online store order placed for shop delivery or pickup",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique online order ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Merchant UID"
+        },
+        "orderNumber": {
+          "type": "string",
+          "maxLength": 40,
+          "minLength": 3,
+          "description": "Human-readable order tracking number (e.g. ORD-8842)"
+        },
+        "customerName": {
+          "type": "string",
+          "maxLength": 120,
+          "minLength": 1,
+          "description": "Guest customer full name"
+        },
+        "customerPhone": {
+          "type": "string",
+          "maxLength": 30,
+          "minLength": 5,
+          "description": "Contact phone number"
+        },
+        "deliveryAddress": {
+          "type": "string",
+          "maxLength": 300,
+          "description": "Delivery address"
+        },
+        "fulfillmentType": {
+          "type": "string",
+          "enum": ["delivery", "pickup"],
+          "description": "Fulfillment method"
+        },
+        "paymentPreference": {
+          "type": "string",
+          "enum": ["pay_on_delivery", "bank_transfer", "cash_on_pickup"],
+          "description": "Payment preference"
+        },
+        "items": {
+          "type": "array",
+          "description": "List of ordered items"
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Total order amount in Naira"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["Received", "Processing", "Ready for Pickup", "Out for Delivery", "Completed", "Cancelled"],
+          "description": "Current status of the order"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 500,
+          "description": "Customer notes or remarks"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Update timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "orderNumber",
+        "customerName",
+        "customerPhone",
+        "fulfillmentType",
+        "paymentPreference",
+        "items",
+        "totalAmount",
+        "status"
+      ]
+    },
+    "PublicProduct": {
+      "title": "PublicProduct",
+      "description": "Sanitized public product record for storefront browsing with costPrice omitted",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique product ID"
+        },
+        "userId": {
+          "type": "string",
+          "description": "Merchant UID"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 150,
+          "description": "Product display name"
+        },
+        "category": {
+          "type": "string",
+          "maxLength": 60,
+          "description": "Product classification category"
+        },
+        "colour": {
+          "type": "string",
+          "maxLength": 50,
+          "description": "Product color or variant"
+        },
+        "sku": {
+          "type": "string",
+          "maxLength": 80,
+          "description": "Stock keeping unit"
+        },
+        "imageUrl": {
+          "type": "string",
+          "description": "Product image URL"
+        },
+        "quantity": {
+          "type": "number",
+          "description": "Available stock quantity"
+        },
+        "unit": {
+          "type": "string",
+          "maxLength": 30,
+          "description": "Measurement unit"
+        },
+        "sellingPrice": {
+          "type": "number",
+          "description": "Retail price per unit"
+        },
+        "inStock": {
+          "type": "boolean",
+          "description": "Whether product is in stock"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Last updated timestamp"
+        }
+      },
+      "required": [
+        "userId",
+        "name",
+        "category",
+        "unit",
+        "sellingPrice",
+        "inStock"
+      ]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Staff member record with role and granular permissions for RBAC",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "email": { "type": "string" },
+        "name": { "type": "string" },
+        "role": { "type": "string", "enum": ["SuperAdmin", "Manager", "Cashier", "Staff"] },
+        "permissions": {
+          "type": "object",
+          "properties": {
+            "dashboard": { "type": "boolean" },
+            "products": { "type": "boolean" },
+            "inventory": { "type": "boolean" },
+            "sales": { "type": "boolean" },
+            "onlineOrders": { "type": "boolean" },
+            "onlineStorefront": { "type": "boolean" },
+            "customers": { "type": "boolean" },
+            "debts": { "type": "boolean" },
+            "expenses": { "type": "boolean" },
+            "profitLoss": { "type": "boolean" },
+            "movements": { "type": "boolean" },
+            "restocking": { "type": "boolean" },
+            "reports": { "type": "boolean" },
+            "settings": { "type": "boolean" },
+            "staffManagement": { "type": "boolean" }
+          }
+        }
+      },
+      "required": ["userId", "email", "name", "role", "permissions"]
+    },
+    "Supplier": {
+      "title": "Supplier",
+      "description": "Supplier profile record with procurement stats and contact details",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "supplierCode": { "type": "string", "maxLength": 40 },
+        "supplierName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "contactPerson": { "type": "string", "maxLength": 120 },
+        "phoneNumber": { "type": "string", "maxLength": 30 },
+        "email": { "type": "string", "maxLength": 120 },
+        "address": { "type": "string", "maxLength": 250 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "totalPurchasesCount": { "type": "number" },
+        "totalAmountPurchased": { "type": "number" },
+        "lastPurchaseDate": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "supplierName", "phoneNumber", "totalPurchasesCount", "totalAmountPurchased"]
+    },
+    "PurchasePlan": {
+      "title": "PurchasePlan",
+      "description": "Pre-trip stock shopping list and budget tracker for procurement",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "tripDate": { "type": "string", "maxLength": 40 },
+        "marketLocation": { "type": "string", "maxLength": 150 },
+        "status": { "type": "string", "enum": ["draft", "shopping", "completed"] },
+        "notes": { "type": "string", "maxLength": 500 },
+        "itemCount": { "type": "number" },
+        "purchasedCount": { "type": "number" },
+        "estimatedTotal": { "type": "number" },
+        "actualTotal": { "type": "number" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "title", "tripDate", "status", "itemCount", "purchasedCount", "estimatedTotal", "actualTotal"]
+    },
+    "PurchasePlanItem": {
+      "title": "PurchasePlanItem",
+      "description": "Individual planned stock item inside a PurchasePlan shopping list",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "planId": { "type": "string" },
+        "productName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "unit": { "type": "string", "maxLength": 30 },
+        "plannedQuantity": { "type": "number" },
+        "expectedBuyingPrice": { "type": "number" },
+        "supplierName": { "type": "string", "maxLength": 150 },
+        "notes": { "type": "string", "maxLength": 500 },
+        "isPurchased": { "type": "boolean" },
+        "actualQuantity": { "type": "number" },
+        "actualBuyingPrice": { "type": "number" },
+        "purchasedAt": { "type": "string" },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "planId", "productName", "unit", "plannedQuantity", "expectedBuyingPrice", "isPurchased"]
+    },
+    "SupportTicket": {
+      "title": "SupportTicket",
+      "description": "Customer complaint or support ticket tracked by store staff",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phoneNumber": { "type": "string", "maxLength": 30 },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "category": {
+          "type": "string",
+          "enum": ["Fabric Quality", "Delivery Issue", "Billing & Invoice", "Debt & Payment", "Custom Tailoring", "General Inquiry"]
+        },
+        "message": { "type": "string", "minLength": 1, "maxLength": 1000 },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Urgent"] },
+        "status": { "type": "string", "enum": ["Open", "Pending", "In Progress", "Resolved", "Closed"] },
+        "assignedStaff": { "type": "string", "maxLength": 80 },
+        "resolutionNotes": { "type": "string", "maxLength": 1000 },
+        "satisfactionRating": { "type": "number" },
+        "feedbackNote": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "customerName", "phoneNumber", "category", "message", "priority", "status"]
+    },
+    "CustomerFeedback": {
+      "title": "CustomerFeedback",
+      "description": "Customer satisfaction rating and review record",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "customerId": { "type": "string", "maxLength": 128 },
+        "customerName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "phoneNumber": { "type": "string", "maxLength": 30 },
+        "rating": { "type": "number" },
+        "comments": { "type": "string", "maxLength": 500 },
+        "createdAt": { "type": "string" }
+      },
+      "required": ["userId", "customerName", "phoneNumber", "rating"]
+    },
+    "UserPreference": {
+      "title": "UserPreference",
+      "description": "Per-user application preferences such as display language across sessions and devices",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "language": { "type": "string", "enum": ["en", "ha", "ar", "fr"] },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["userId", "language"]
+    }
+  },
+  "firestore": {
+    "/staff/{userId}": {
+      "schema": "StaffMember",
+      "description": "Collection storing staff roles and permissions"
+    },
+    "/users/{userId}/preferences/{prefId}": {
+      "schema": "UserPreference",
+      "description": "Subcollection storing private per-user language and interface preferences"
+    },
+    "/users/{userId}/customers/{customerId}": {
+      "schema": "Customer",
+      "description": "Subcollection storing customers owned by a specific merchant userId"
+    },
+    "/users/{userId}/products/{productId}": {
+      "schema": "Product",
+      "description": "Subcollection storing internal inventory products with costPrice for a specific merchant userId"
+    },
+    "/users/{userId}/public_products/{productId}": {
+      "schema": "PublicProduct",
+      "description": "Subcollection storing sanitized public catalog products (no costPrice) for public storefront browsing"
+    },
+    "/users/{userId}/stock_movements/{movementId}": {
+      "schema": "StockMovement",
+      "description": "Subcollection storing historical stock transaction logs for a merchant"
+    },
+    "/users/{userId}/expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "Subcollection storing operating expense records for a merchant"
+    },
+    "/users/{userId}/debt_payments/{paymentId}": {
+      "schema": "DebtPayment",
+      "description": "Subcollection storing debt settlements collected from customers"
+    },
+    "/users/{userId}/debt_adjustments/{adjustmentId}": {
+      "schema": "DebtAdjustment",
+      "description": "Subcollection storing permanent audit records when debt is manually added to a customer"
+    },
+    "/users/{userId}/suppliers/{supplierId}": {
+      "schema": "Supplier",
+      "description": "Subcollection storing registered vendor and supplier profiles for procurement"
+    },
+    "/users/{userId}/online_orders/{orderId}": {
+      "schema": "OnlineOrder",
+      "description": "Subcollection storing guest online store orders placed by customers"
+    },
+    "/users/{userId}/test_products/{productId}": {
+      "schema": "Product",
+      "description": "Isolated sandbox product inventory catalog"
+    },
+    "/users/{userId}/test_public_products/{productId}": {
+      "schema": "PublicProduct",
+      "description": "Isolated sandbox sanitized public catalog for storefront test mode"
+    },
+    "/users/{userId}/test_stock_movements/{movementId}": {
+      "schema": "StockMovement",
+      "description": "Isolated sandbox stock sales, restocks and returns ledger"
+    },
+    "/users/{userId}/test_online_orders/{orderId}": {
+      "schema": "OnlineOrder",
+      "description": "Isolated sandbox customer orders placed in test mode"
+    },
+    "/users/{userId}/test_customers/{customerId}": {
+      "schema": "Customer",
+      "description": "Isolated sandbox customer profiles and debts"
+    },
+    "/users/{userId}/test_expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "Isolated sandbox operating expenses"
+    },
+    "/users/{userId}/test_debt_payments/{paymentId}": {
+      "schema": "DebtPayment",
+      "description": "Isolated sandbox customer debt settlement receipts"
+    },
+    "/users/{userId}/purchase_plans/{planId}": {
+      "schema": "PurchasePlan",
+      "description": "Subcollection storing stock shopping lists created before restock trips"
+    },
+    "/users/{userId}/purchase_plans/{planId}/items/{itemId}": {
+      "schema": "PurchasePlanItem",
+      "description": "Subcollection storing individual items within a stock shopping list"
+    },
+    "/users/{userId}/support_tickets/{ticketId}": {
+      "schema": "SupportTicket",
+      "description": "Subcollection storing customer support tickets and complaints for a merchant"
+    },
+    "/users/{userId}/customer_feedback/{feedbackId}": {
+      "schema": "CustomerFeedback",
+      "description": "Subcollection storing customer ratings and feedback for a merchant"
+    }
+  }
+}

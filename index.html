@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <script>
+      // Ignore benign Vite HMR WebSocket errors in restricted sandboxes & capture early beforeinstallprompt
+      (function() {
+        const origError = console.error;
+        console.error = function(...args) {
+          const msg = args.map(a => (typeof a === 'object' && a?.message ? a.message : String(a))).join(' ');
+          if (msg.includes('WebSocket') && (msg.includes('closed without opened') || msg.includes('[vite]'))) {
+            return;
+          }
+          origError.apply(console, args);
+        };
+        window.addEventListener('error', function(e) {
+          if (e.message && e.message.includes('WebSocket')) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', function(e) {
+          const reason = e.reason && (e.reason.message || String(e.reason));
+          if (reason && reason.includes('WebSocket')) {
+            e.stopImmediatePropagation();
+            e.preventDefault();
+          }
+        }, true);
+
+        // Capture Chromium beforeinstallprompt early before React hydration
+        window.addEventListener('beforeinstallprompt', function(e) {
+          e.preventDefault();
+          window.__deferredPWAInstallPrompt = e;
+        });
+      })();
+    </script>
+    <title>SU &amp; I MAIZARE · Shop Management &amp; Online Store</title>
+    <meta name="description" content="SU & I MAIZARE Shop Management Terminal — Manage Inventory, Sales, Purchases, Customers & Orders offline and online." />
+    <meta property="og:site_name" content="SU & I MAIZARE" />
+    <meta property="og:title" content="SU & I MAIZARE · Shop Management Terminal" />
+    <meta property="og:description" content="Manage SU & I MAIZARE inventory, POS sales, purchase planner, customer debts, and online store from any phone or desktop." />
+    <meta property="og:image" content="/pwa-512x512.png" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="SU & I MAIZARE · Shop Management Terminal" />
+    <meta name="twitter:description" content="Installable PWA for SU & I MAIZARE Inventory, Sales, Debt & Purchase Planning." />
+    <meta name="twitter:image" content="/pwa-512x512.png" />
+    <meta name="theme-color" content="#070B14" />
+    <meta name="msapplication-TileColor" content="#070B14" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="MAIZARE" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <link rel="apple-touch-startup-image" href="/apple-splash-1170x2532.png" />
+    <link rel="icon" type="image/svg+xml" href="/icon.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/pwa-192x192.png" />
+    <link rel="icon" href="/favicon.ico" sizes="any" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet" crossorigin="anonymous">
+    <script>
+      (function() {
+        try {
+          var saved = localStorage.getItem('su_maizare_active_theme') || '';
+          if (!saved) {
+            var raw = localStorage.getItem('su_maizare_app_settings_v3');
+            if (raw) {
+              var p = JSON.parse(raw);
+              if (p && p.themeMode) saved = p.themeMode;
+            }
+          }
+          var theme = 'navy';
+          if (saved === 'system') {
+            theme = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'navy' : 'white';
+          } else if (saved === 'lightgold') {
+            theme = 'lightgold';
+          } else if (saved === 'white' || saved === 'light') {
+            theme = 'white';
+          } else if (saved === 'bright' || saved === 'gray' || saved === 'ash') {
+            theme = 'bright';
+          } else if (saved === 'black') {
+            theme = 'black';
+          } else if (saved === 'navy' || saved === 'dark') {
+            theme = 'navy';
+          }
+
+          var root = document.documentElement;
+          root.setAttribute('data-theme', theme);
+          var themeColor = '#070B14';
+          if (theme === 'navy') {
+            root.classList.add('dark', 'theme-navy');
+            root.style.backgroundColor = '#070B14';
+            themeColor = '#070B14';
+          } else if (theme === 'lightgold') {
+            root.classList.add('theme-lightgold');
+            root.style.backgroundColor = '#F5E6B8';
+            root.style.color = '#5B3516';
+            root.style.setProperty('--bg-app', '#F5E6B8');
+            root.style.setProperty('--bg-primary', '#F5E6B8');
+            root.style.setProperty('--bg-card', '#F8EDCE');
+            root.style.setProperty('--text-main', '#5B3516');
+            root.style.setProperty('--accent-gold', '#D4AF37');
+            themeColor = '#F5E6B8';
+          } else if (theme === 'black') {
+            root.classList.add('dark', 'theme-black');
+            root.style.backgroundColor = '#000000';
+            themeColor = '#000000';
+          } else if (theme === 'white') {
+            root.classList.add('theme-white', 'theme-light');
+            root.style.backgroundColor = '#FFFFFF';
+            themeColor = '#FFFFFF';
+          } else if (theme === 'bright') {
+            root.classList.add('theme-bright', 'theme-gray');
+            root.style.backgroundColor = '#E5E7EB';
+            themeColor = '#E5E7EB';
+          }
+
+          var metaTheme = document.querySelector('meta[name="theme-color"]');
+          if (metaTheme) {
+            metaTheme.setAttribute('content', themeColor);
+          }
+
+          var savedLang = (localStorage.getItem('su_maizare_lang_active') || 'en').toLowerCase();
+          if (savedLang !== 'en' && savedLang !== 'ha' && savedLang !== 'ar' && savedLang !== 'fr') {
+            savedLang = 'en';
+          }
+          var dir = savedLang === 'ar' ? 'rtl' : 'ltr';
+          root.lang = savedLang;
+          root.dir = dir;
+          root.setAttribute('data-lang', savedLang);
+          root.setAttribute('data-dir', dir);
+          root.classList.add(dir);
+        } catch (e) {}
+      })();
+    </script>
+  </head>
+  <body class="bg-[var(--bg-primary)] text-[var(--text-primary)] antialiased font-sans selection:bg-amber-500 selection:text-slate-950 min-h-screen">
+    <div id="root">
+      <!-- Instant Theme-Aware PWA Boot Splash (replaced automatically when React mounts) -->
+      <div style="min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;background:var(--bg-app,#070B14);color:var(--text-main,#F8FAFC);font-family:'Plus Jakarta Sans',system-ui,-apple-system,sans-serif;padding:24px;text-align:center;">
+        <img src="/pwa-192x192.png" alt="SU & I MAIZARE" width="96" height="96" style="border-radius:22px;box-shadow:0 12px 36px rgba(212,175,55,0.28);margin-bottom:20px;" />
+        <div style="font-size:18px;font-weight:900;letter-spacing:0.12em;color:var(--accent-gold,#FBBF24);text-transform:uppercase;">SU &amp; I MAIZARE</div>
+        <div style="font-size:11px;font-weight:700;letter-spacing:0.2em;opacity:0.8;margin-top:6px;text-transform:uppercase;">Shop Management Terminal</div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

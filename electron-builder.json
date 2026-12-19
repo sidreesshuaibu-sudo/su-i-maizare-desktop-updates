@@ -1,0 +1,39 @@
+{
+  "productName": "SU & I MAIZARE Shop Management",
+  "appId": "com.sumaizare.shopmanagement",
+  "copyright": "Copyright © 2026 SU & I NIGERIA LIMITED",
+  "directories": {
+    "output": "release"
+  },
+  "files": [
+    "dist/**/*",
+    "!dist/desktop-updates/**/*",
+    "electron/**/*",
+    "public/pwa-512x512.png",
+    "package.json"
+  ],
+  "win": {
+    "target": [
+      {
+        "target": "nsis",
+        "arch": ["x64"]
+      }
+    ],
+    "icon": "public/pwa-512x512.png",
+    "artifactName": "SU-I-MAIZARE-Setup-${version}.${ext}"
+  },
+  "nsis": {
+    "oneClick": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": true,
+    "createStartMenuShortcut": true,
+    "shortcutName": "SU & I MAIZARE Shop Management"
+  },
+  "publish": [
+    {
+      "provider": "generic",
+      "url": "https://su-i-maizare-3fc63.web.app/desktop-updates/",
+      "channel": "latest"
+    }
+  ]
+}
